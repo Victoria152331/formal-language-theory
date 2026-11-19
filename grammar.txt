@@ -1,0 +1,12 @@
+# Original grammar, epsilon is _
+start=S
+S -> aAB | zF
+A -> bC
+B -> cA
+C -> dDI
+D -> X
+X -> f
+I -> _
+K -> xR
+Y -> mE
+F -> Ft | t

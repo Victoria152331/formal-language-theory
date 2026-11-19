@@ -1,0 +1,17 @@
+# One transition per line: state input stack_top -> next_state new_stack
+# _ means epsilon. F empty => accept by empty stack.
+states=q
+alphabet=abcdftz
+stack=SABCDF
+start=q
+initial_stack=S
+finals=
+
+q a S -> q AB
+q z S -> q F
+q b A -> q C
+q c B -> q A
+q d C -> q D
+q f D -> q _
+q t F -> q F
+q t F -> q _
