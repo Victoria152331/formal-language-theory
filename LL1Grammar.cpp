@@ -171,7 +171,7 @@ void LL1Grammar::dumpTable(const std::string& filename) const {
     }
 
     // Bottom-of-stack row: ACCEPT only at end of input.
-    out << "<BOTTOM>";
+    out << "^";
     for (size_t i = 0; i < terminals.size(); ++i)
         out << "\tERROR";
     out << "\tACCEPT\n";
