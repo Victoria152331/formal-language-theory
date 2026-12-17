@@ -1,4 +1,5 @@
 #include "ContextFreeGrammar.hpp"
+#include <iterator>
 
 ContextFreeGrammar::ContextFreeGrammar(MarkedChar startSymbol)
     : start(startSymbol) {
@@ -151,6 +152,38 @@ void ContextFreeGrammar::removeUnit() {
     rules = std::move(updated);
 }
 
+void ContextFreeGrammar::mergeIdenticalNonterminals() {
+    bool changed;
+
+    do {
+        changed = false;
+
+        std::map<MarkedChar, MarkedChar> mapping;
+        std::map<std::set<Word>, MarkedChar> representatives;
+
+        for (MarkedChar A : nonterminals())
+            mapping[A] = A;
+
+        // Preserve the start symbol
+        if (rules.count(start))
+            representatives[rules.at(start)] = start;
+
+        for (const auto& [A, alternatives] : rules) {
+            auto [it, inserted] =
+                representatives.emplace(alternatives, A);
+
+            if (!inserted && !(A == it->second)) {
+                mapping[A] = it->second;
+                changed = true;
+            }
+        }
+
+        if (changed)
+            rename(mapping);
+
+    } while (changed);
+}
+
 void ContextFreeGrammar::reduce() {
     removeUseless();
     removeEpsilon();
@@ -287,28 +320,74 @@ void ContextFreeGrammar::replaceTerminalsInLongRules(bool keepFirstTerminal) {
 }
 
 void ContextFreeGrammar::expandLeadingNonterminals() {
-    std::map<MarkedChar, int> state;
-    std::map<MarkedChar, std::set<Word>> memo;
+    Rules expanded;
+    std::set<MarkedChar> visiting;
+
     std::function<std::set<Word>(MarkedChar)> expand = [&](MarkedChar A) {
-        if (state[A] == 2) return memo[A];
-        if (state[A] == 1)
+        if (expanded.count(A))
+            return expanded[A];
+        if (visiting.count(A))
             throw std::runtime_error("Leading recursion remains in Greibach procedure");
-        state[A] = 1;
+        visiting.insert(A);
         std::set<Word> result;
         for (const Word& w : rules[A]) {
-            if (w.empty() || !isNT(w[0])) result.insert(w);
-            else {
+            if (w.empty() || !isNT(w[0])) {
+                result.insert(w);
+            } else {
                 Word tail(w.begin() + 1, w.end());
                 for (const Word& prefix : expand(nt(w[0])))
-                    if (!prefix.empty()) result.insert(append(prefix, tail));
+                    if (!prefix.empty())
+                        result.insert(append(prefix, tail));
             }
         }
-        state[A] = 2;
-        return memo[A] = result;
+        visiting.erase(A);
+        expanded[A] = result;
+        return result;
     };
-    Rules expanded;
-    for (const auto& [A, alternatives] : rules) expanded[A] = expand(A);
+
+    for (const auto& [A, alternatives] : rules) expand(A);
     rules = std::move(expanded);
+}
+
+void ContextFreeGrammar::leftFactorization() {
+    bool changed;
+    do {
+        changed = false;
+        for (auto& [A, alternatives] : rules) {
+            Word prefix;
+            for (auto i = alternatives.begin(); i != alternatives.end(); ++i) {
+                for (auto j = std::next(i); j != alternatives.end(); ++j) {
+                    auto mismatch = std::mismatch(
+                        i->begin(), i->end(),
+                        j->begin(), j->end()
+                    );
+                    Word common(i->begin(), mismatch.first);
+                    if (common.size() > prefix.size())
+                        prefix = common;
+                }
+            }
+            if (prefix.empty()) continue;
+            MarkedChar B = fresh();
+            std::set<Word> remaining, suffixes;
+
+            for (const Word& w : alternatives) {
+                if (w.size() >= prefix.size() &&
+                    std::equal(prefix.begin(), prefix.end(), w.begin())) {
+
+                    suffixes.insert(
+                        Word(w.begin() + prefix.size(), w.end())
+                    );
+                } else {
+                    remaining.insert(w);
+                }
+            }
+            prefix.push_back(B);
+            remaining.insert(prefix);
+            rules[A] = std::move(remaining);
+            rules[B] = std::move(suffixes);
+            changed = true;
+        }
+    } while (changed);
 }
 
 void ContextFreeGrammar::toChomsky() {

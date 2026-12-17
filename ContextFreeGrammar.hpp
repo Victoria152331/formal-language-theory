@@ -24,6 +24,7 @@ private:
     MarkedChar start;
     std::vector<MarkedChar> appearanceOrder;
 
+protected:
     static bool isNT(const Symbol& s) {
         return std::holds_alternative<MarkedChar>(s);
     }
@@ -32,6 +33,7 @@ private:
         return std::get<MarkedChar>(s);
     }
 
+private:
     static bool isUnit(const Word& w) {
         return w.size() == 1 && isNT(w[0]);
     }
@@ -41,6 +43,7 @@ private:
         return a;
     }
 
+protected:
     static std::string name(MarkedChar x) {
         std::string result(1, x.symbol);
         if (x.index != -1) result += "_" + std::to_string(x.index);
@@ -55,6 +58,7 @@ private:
         return result;
     }
 
+private:
     static Word parseWord(const std::string& s) {
         Word w;
         std::string compact;
@@ -88,6 +92,7 @@ private:
         return w;
     }
 
+protected:
     std::set<MarkedChar> nonterminals() const {
         std::set<MarkedChar> result = {start};
         for (const auto& [A, alternatives] : rules) {
@@ -99,6 +104,7 @@ private:
         return result;
     }
 
+private:
     static MarkedChar fresh(const std::set<MarkedChar>& used);
 
     MarkedChar fresh() const {
@@ -194,10 +200,12 @@ private:
 
     void removeNonGenerating();
     void removeUnreachable();
-    void expandLeadingNonterminals();
 
     // Chomsky: replace all terminals in long rules; Greibach: keep the first.
     void replaceTerminalsInLongRules(bool keepFirstTerminal);
+
+protected:
+    void expandLeadingNonterminals();
 
 public:
     explicit ContextFreeGrammar(MarkedChar startSymbol = MarkedChar('S'));
@@ -216,12 +224,16 @@ public:
     void removeEpsilon();
 
     void removeUnit();
+    
+    void mergeIdenticalNonterminals();
 
     void reduce();
 
     void removeLeftRecursion();
 
     void removeLongRules();
+
+    void leftFactorization();
 
     // Number by first appearance during expansion of sentential forms.
     // Explore reachable productions breadth-first; break ties by the order
