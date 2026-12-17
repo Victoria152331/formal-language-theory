@@ -99,12 +99,10 @@ private:
         return result;
     }
 
+    static MarkedChar fresh(const std::set<MarkedChar>& used);
+
     MarkedChar fresh() const {
-        auto used = nonterminals();
-        for (char c = 'A'; c <= 'Z'; ++c)
-            if (!used.count(MarkedChar(c))) return MarkedChar(c);
-        for (int i = 1; ; ++i)
-            if (!used.count(MarkedChar('A', i))) return MarkedChar('A', i);
+        return fresh(nonterminals());
     }
 
     void rename(const std::map<MarkedChar, MarkedChar>& mapping) {
@@ -193,6 +191,13 @@ private:
         rules[start].insert(Word{old});
         removeUnit();
     }
+
+    void removeNonGenerating();
+    void removeUnreachable();
+    void expandLeadingNonterminals();
+
+    // Chomsky: replace all terminals in long rules; Greibach: keep the first.
+    void replaceTerminalsInLongRules(bool keepFirstTerminal);
 
 public:
     explicit ContextFreeGrammar(MarkedChar startSymbol = MarkedChar('S'));
